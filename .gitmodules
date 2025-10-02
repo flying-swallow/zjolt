@@ -1,0 +1,3 @@
+[submodule "deps/zig-linear-algebra"]
+	path = deps/zig-linear-algebra
+	url = git@github.com:flying-swallow/zig-linear-algebra.git

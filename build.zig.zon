@@ -1,0 +1,14 @@
+.{
+    .name = .jolt,
+    .version = "0.0.0",
+    .fingerprint = 0xa874d5e8bd72301c, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.16.0-dev.254+6dd0270a1",
+    .dependencies = .{
+        .zla = .{ .path = "deps/zig-linear-algebra" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
