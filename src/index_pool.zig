@@ -7,29 +7,27 @@ pub fn IndexPool(comptime T: type) type {
         pub const IdRange = struct {
             start: T,
             end: T,
-
-            pub fn equals(self: IdRange, other: IdRange) bool {
-                return self.start == other.start and self.end == other.end;
-            }
         };
 
         allocator: std.mem.Allocator,
         avaliable: std.ArrayList(IdRange) = .empty,
-        reserved: T = 0,
+        capacity: T = 0,
 
-        pub fn pull(self: *Self) !?T {
-            if (self.avaliable.items.len > 0) {
-                var entry = &self.avaliable.items[self.avaliable.items.len - 1];
-                if (entry.end == entry.start) {
-                    const result = entry.start;
-                    _ = self.avaliable.pop();
-                    return result;
-                }
-                const res = entry.end;
-                entry.end -= 1;
-                return res;
+        pub fn is_empty(self: *Self) bool {
+            return self.avaliable.items.len == 0;
+        }
+
+        pub fn pull(self: *Self) T {
+            std.debug.assert(self.avaliable.items.len > 0);
+            var entry = &self.avaliable.items[self.avaliable.items.len - 1];
+            if (entry.end == entry.start) {
+                const result = entry.start;
+                _ = self.avaliable.pop();
+                return result;
             }
-            return null;
+            const res = entry.end;
+            entry.end -= 1;
+            return res;
         }
 
         pub fn init(allocator: std.mem.Allocator, reserved: T) !Self {
@@ -40,11 +38,12 @@ pub fn IndexPool(comptime T: type) type {
             return .{
                 .allocator = allocator,
                 .avaliable = ranges,
-                .reserved = reserved,
+                .capacity = reserved,
             };
         }
 
         pub fn return_index(self: *Self, index: T) !void {
+            std.debug.assert(index < self.capacity);
             if (self.avaliable.items.len == 0) {
                 try self.avaliable.append(self.allocator, .{ .start = index, .end = index });
                 return;
@@ -55,8 +54,8 @@ pub fn IndexPool(comptime T: type) type {
             while (lower != upper) {
                 mid = lower + ((upper - lower) / 2);
                 if (index >= self.avaliable.items[mid].start and index <= self.avaliable.items[mid].end) {
-                    std.debug.assert(false); // double free
-                    return;
+                    @branchHint(.cold);
+                    return error.InvalidIndex; // already in pool
                 } else if (index < self.avaliable.items[mid].start) {
                     upper = mid;
                 } else {
@@ -87,15 +86,25 @@ pub fn IndexPool(comptime T: type) type {
             }
         }
 
-        pub fn resize(self: *Self, new_size: T) !void {
-            for (self.reserved..new_size) |i| {
+        pub fn grow(self: *Self, additional_size: T) !void {
+            const old_reserved = self.capacity;
+            self.capacity += additional_size;
+            for (old_reserved..self.capacity) |i| {
                 try self.return_index(@intCast(i));
             }
-            self.reserved = new_size;
+        }
+
+        pub fn resize(self: *Self, new_size: T) !void {
+            if( new_size <= self.capacity ) return;
+            const old_reserved = self.capacity;
+            self.capacity = new_size;
+            for (old_reserved..new_size) |i| {
+                try self.return_index(@intCast(i));
+            }
         }
 
         pub fn debug(self: *Self) void {
-            std.debug.print("IndexPool Debug: reserved = {d}\n", .{self.reserved});
+            std.debug.print("IndexPool Debug: reserved = {d}\n", .{self.capacity});
             for (self.avaliable.items, 0..) |range, idx| {
                 std.debug.print("  Range {d}: [{d}, {d}]\n", .{idx, range.start, range.end});
             }
@@ -113,7 +122,7 @@ test "IndexPool basic initialization" {
     var pool = try IndexPool(u32).init(testing.allocator, 10);
     defer pool.deinit();
 
-    try testing.expect(pool.reserved == 10);
+    try testing.expect(pool.capacity == 10);
     try testing.expect(pool.avaliable.items.len == 1);
     try testing.expect(pool.avaliable.items[0].start == 0);
     try testing.expect(pool.avaliable.items[0].end == 9);
@@ -298,20 +307,6 @@ test "IndexPool empty pool behavior" {
     // Should be empty again
     const id4 = try pool.pull();
     try testing.expect(id4 == null);
-}
-
-test "IndexPool IdRange equals method" {
-    const testing = std.testing;
-    const Range = IndexPool(u32).IdRange;
-
-    const range1 = Range{ .start = 1, .end = 5 };
-    const range2 = Range{ .start = 1, .end = 5 };
-    const range3 = Range{ .start = 1, .end = 6 };
-    const range4 = Range{ .start = 2, .end = 5 };
-
-    try testing.expect(range1.equals(range2));
-    try testing.expect(!range1.equals(range3));
-    try testing.expect(!range1.equals(range4));
 }
 
 test "IndexPool with different integer types" {
