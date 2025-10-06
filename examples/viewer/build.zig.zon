@@ -1,0 +1,17 @@
+.{
+    .name = .viewer,
+    .version = "0.0.0",
+    .fingerprint = 0x35cac55a30057c7, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.16.0-dev.577+c50aa2b95",
+    .dependencies = .{
+        .sokol = .{
+            .url = "git+https://github.com/floooh/sokol-zig.git#f88bf3b7595913f5dd59a8071c1d187049740f8d",
+            .hash = "sokol-0.1.0-pb1HKzuKLgAHtjKEPgmbYyoq1OMQXV6NLPdsb73FF6xb",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

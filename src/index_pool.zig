@@ -11,7 +11,7 @@ pub fn IndexPool(comptime T: type) type {
 
         allocator: std.mem.Allocator,
         avaliable: std.ArrayList(IdRange) = .empty,
-        capacity: T = 0,
+        reserved: T = 0,
 
         pub fn is_empty(self: *Self) bool {
             return self.avaliable.items.len == 0;
@@ -38,12 +38,12 @@ pub fn IndexPool(comptime T: type) type {
             return .{
                 .allocator = allocator,
                 .avaliable = ranges,
-                .capacity = reserved,
+                .reserved = reserved,
             };
         }
 
         pub fn return_index(self: *Self, index: T) !void {
-            std.debug.assert(index < self.capacity);
+            std.debug.assert(index < self.reserved);
             if (self.avaliable.items.len == 0) {
                 try self.avaliable.append(self.allocator, .{ .start = index, .end = index });
                 return;
@@ -87,24 +87,24 @@ pub fn IndexPool(comptime T: type) type {
         }
 
         pub fn grow(self: *Self, additional_size: T) !void {
-            const old_reserved = self.capacity;
-            self.capacity += additional_size;
-            for (old_reserved..self.capacity) |i| {
+            const old_reserved = self.reserved;
+            self.reserved += additional_size;
+            for (old_reserved..self.reserved) |i| {
                 try self.return_index(@intCast(i));
             }
         }
 
         pub fn resize(self: *Self, new_size: T) !void {
-            if( new_size <= self.capacity ) return;
-            const old_reserved = self.capacity;
-            self.capacity = new_size;
+            if( new_size <= self.reserved ) return;
+            const old_reserved = self.reserved;
+            self.reserved = new_size;
             for (old_reserved..new_size) |i| {
                 try self.return_index(@intCast(i));
             }
         }
 
         pub fn debug(self: *Self) void {
-            std.debug.print("IndexPool Debug: reserved = {d}\n", .{self.capacity});
+            std.debug.print("IndexPool Debug: reserved = {d}\n", .{self.reserved});
             for (self.avaliable.items, 0..) |range, idx| {
                 std.debug.print("  Range {d}: [{d}, {d}]\n", .{idx, range.start, range.end});
             }
@@ -122,7 +122,7 @@ test "IndexPool basic initialization" {
     var pool = try IndexPool(u32).init(testing.allocator, 10);
     defer pool.deinit();
 
-    try testing.expect(pool.capacity == 10);
+    try testing.expect(pool.reserved == 10);
     try testing.expect(pool.avaliable.items.len == 1);
     try testing.expect(pool.avaliable.items[0].start == 0);
     try testing.expect(pool.avaliable.items[0].end == 9);
@@ -134,24 +134,23 @@ test "IndexPool pull indices in sequence" {
     defer pool.deinit();
 
     // Pull all available indices
-    const id1 = try pool.pull();
-    try testing.expect(id1.? == 4); // Should pull from end first
+    const id1 = pool.pull();
+    try testing.expect(id1 == 4); // Should pull from end first
 
-    const id2 = try pool.pull();
-    try testing.expect(id2.? == 3);
+    const id2 = pool.pull();
+    try testing.expect(id2 == 3);
 
-    const id3 = try pool.pull();
-    try testing.expect(id3.? == 2);
+    const id3 = pool.pull();
+    try testing.expect(id3 == 2);
 
-    const id4 = try pool.pull();
-    try testing.expect(id4.? == 1);
+    const id4 = pool.pull();
+    try testing.expect(id4 == 1);
 
-    const id5 = try pool.pull();
-    try testing.expect(id5.? == 0);
+    const id5 = pool.pull();
+    try testing.expect(id5 == 0);
 
     // Pool should be empty now
-    const id6 = try pool.pull();
-    try testing.expect(id6 == null);
+    try testing.expect(pool.is_empty());
 }
 
 test "IndexPool return and pull cycle" {
@@ -160,20 +159,20 @@ test "IndexPool return and pull cycle" {
     defer pool.deinit();
 
     // Pull some indices
-    const id1 = try pool.pull();
-    const id2 = try pool.pull();
-    const id3 = try pool.pull();
+    const id1 = pool.pull();
+    const id2 = pool.pull();
+    const id3 = pool.pull();
 
-    try testing.expect(id1.? == 4);
-    try testing.expect(id2.? == 3);
-    try testing.expect(id3.? == 2);
+    try testing.expect(id1 == 4);
+    try testing.expect(id2 == 3);
+    try testing.expect(id3 == 2);
 
     // Return an index
     try pool.return_index(3);
 
     // Pull should now return the returned index
-    const id4 = try pool.pull();
-    try testing.expect(id4.? == 3);
+    const id4 = pool.pull();
+    try testing.expect(id4 == 3);
 }
 
 test "IndexPool return index creates new range" {
@@ -182,11 +181,11 @@ test "IndexPool return index creates new range" {
     defer pool.deinit();
 
     // Pull all indices
-    _ = try pool.pull(); // 4
-    _ = try pool.pull(); // 3
-    _ = try pool.pull(); // 2
-    _ = try pool.pull(); // 1
-    _ = try pool.pull(); // 0
+    _ = pool.pull(); // 4
+    _ = pool.pull(); // 3
+    _ = pool.pull(); // 2
+    _ = pool.pull(); // 1
+    _ = pool.pull(); // 0
 
     // Pool should be empty
     try testing.expect(pool.avaliable.items.len == 0);
@@ -206,11 +205,11 @@ test "IndexPool range merging adjacent indices" {
     defer pool.deinit();
 
     // Pull all indices
-    _ = try pool.pull(); // 4
-    _ = try pool.pull(); // 3
-    _ = try pool.pull(); // 2
-    _ = try pool.pull(); // 1
-    _ = try pool.pull(); // 0
+    _ = pool.pull(); // 4
+    _ = pool.pull(); // 3
+    _ = pool.pull(); // 2
+    _ = pool.pull(); // 1
+    _ = pool.pull(); // 0
 
     // Return indices that should merge
     try pool.return_index(2);
@@ -235,7 +234,7 @@ test "IndexPool range merging with multiple ranges" {
 
     // Pull all indices
     for (0..10) |_| {
-        try testing.expect(try pool.pull() != null);
+        _ = pool.pull();
     }
 
     // Create separate ranges
@@ -260,8 +259,8 @@ test "IndexPool resize functionality" {
     defer pool.deinit();
 
     // Pull some indices
-    _ = try pool.pull(); // 4
-    _ = try pool.pull(); // 3
+    _ = pool.pull(); // 4
+    _ = pool.pull(); // 3
 
     // Current available range should be [0,2]
     try testing.expect(pool.avaliable.items.len == 1);
@@ -289,24 +288,22 @@ test "IndexPool empty pool behavior" {
     defer pool.deinit();
 
     // Should be empty initially
-    const id = try pool.pull();
-    try testing.expect(id == null);
+    try testing.expect(pool.is_empty());
 
     // Resize to add indices
     try pool.resize(3);
 
     // Now should have indices available
-    const id1 = try pool.pull();
-    const id2 = try pool.pull();
-    const id3 = try pool.pull();
+    const id1 = pool.pull();
+    const id2 = pool.pull();
+    const id3 = pool.pull();
 
-    try testing.expect(id1.? == 2);
-    try testing.expect(id2.? == 1);
-    try testing.expect(id3.? == 0);
+    try testing.expect(id1 == 2);
+    try testing.expect(id2 == 1);
+    try testing.expect(id3 == 0);
 
     // Should be empty again
-    const id4 = try pool.pull();
-    try testing.expect(id4 == null);
+    std.debug.assert(pool.is_empty());
 }
 
 test "IndexPool with different integer types" {
@@ -316,13 +313,13 @@ test "IndexPool with different integer types" {
     var pool_u8 = try IndexPool(u8).init(testing.allocator, 3);
     defer pool_u8.deinit();
 
-    const id1 = try pool_u8.pull();
-    try testing.expect(id1.? == 2);
+    const id1 = pool_u8.pull();
+    try testing.expect(id1 == 2);
 
     // Test with usize
     var pool_usize = try IndexPool(usize).init(testing.allocator, 2);
     defer pool_usize.deinit();
 
-    const id2 = try pool_usize.pull();
-    try testing.expect(id2.? == 1);
+    const id2 = pool_usize.pull();
+    try testing.expect(id2 == 1);
 }

@@ -1,21 +1,9 @@
 const std = @import("std");
-
-
-
-pub const Body = struct {
-};
-
-
-pub fn PhysicsSystem() type {
-    return struct {
-        pool: std.heap.MemoryPool(Body),
-        bodies: std.ArrayList(*Body),
-        pub fn update() void {
-
-        }
-    };
-}
+pub const Body = @import("body.zig");
+pub const Shape = @import("shape/Shape.zig");
 
 test {
+    //@import("std").testing.refAllDeclsRecursive(@This());
     _ = @import("index_pool.zig");
+    _ = Shape;
 }
