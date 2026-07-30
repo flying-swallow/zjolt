@@ -5,6 +5,7 @@ pub const ConvexHull = @import("ConvexHull.zig");
 pub const BoxShape = @import("BoxShape.zig");
 pub const SphereShape = @import("SphereShape.zig");
 pub const TriangleShape = @import("TriangleShape.zig");
+pub const MeshShape = @import("MeshShape.zig");
 pub const CapsuleShape = @import("CapsuleShape.zig");
 pub const HeightFieldShape = @import("HeightFieldShape.zig");
 pub const TaperedCylinderShape = @import("TaperedCylinderShape.zig");
@@ -53,6 +54,7 @@ inner: union(enum) {
     capsule: *CapsuleShape,
     sphere: *SphereShape,
     triangle: *TriangleShape,
+    mesh: *MeshShape,
     tapered_cylinder: *TaperedCylinderShape,
     tapered_capsule: *TaperedCapsuleShape,
 
@@ -77,6 +79,7 @@ pub fn init(in: anytype) Shape {
         *CapsuleShape => .{ .inner = .{ .capsule = in } },
         *SphereShape => .{ .inner = .{ .sphere = in } },
         *TriangleShape => .{ .inner = .{ .triangle = in } },
+        *MeshShape => .{ .inner = .{ .mesh = in } },
         *TaperedCylinderShape => .{ .inner = .{ .tapered_cylinder = in } },
         *TaperedCapsuleShape => .{ .inner = .{ .tapered_capsule = in } },
         *ConvexHull => .{ .inner = .{ .convex_hull = in } },

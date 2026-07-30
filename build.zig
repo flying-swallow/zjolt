@@ -2,14 +2,20 @@ const std = @import("std");
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
-    //const optimize = b.standardOptimizeOption(.{});
-    const zla_dep = b.dependency("zla", .{});
+    const optimize = b.standardOptimizeOption(.{});
+    // Import name stays "zla" so zjolt source (`@import("zla")`) is untouched; the
+    // package is now caliper 0.3.0, whose module is also named "caliper". Forward
+    // target+optimize so that when zjolt is built as a dependency of a consumer that
+    // ALSO depends on this exact caliper rev (grim-loot's `.caliper`), both resolve caliper
+    // with identical args and dedup to one module (no "caliper"/"caliper0" clash).
+    const caliper_dep = b.dependency("caliper", .{ .target = target, .optimize = optimize });
     const mod = b.addModule("jolt", .{
         .root_source_file = b.path("src/root.zig"),
         .imports = &.{
-            .{ .name = "zla", .module = zla_dep.module("zla")},
+            .{ .name = "zla", .module = caliper_dep.module("caliper") },
         },
         .target = target,
+        .optimize = optimize,
     });
 
     //const exe = b.addExecutable(.{

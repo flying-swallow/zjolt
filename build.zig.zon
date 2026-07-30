@@ -2,9 +2,17 @@
     .name = .jolt,
     .version = "0.0.0",
     .fingerprint = 0xa874d5e8bd72301c, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.16.0-dev.254+6dd0270a1",
+    .minimum_zig_version = "0.17.0-dev.1158+1d1193aa7",
     .dependencies = .{
-        .zla = .{ .path = "deps/zig-linear-algebra" },
+        // The math + geometry library (renamed zla -> caliper). Pinned to the exact
+        // rev/hash grim-loot consumes as `.caliper`, so the two dedup to one package when
+        // grim-loot builds zjolt. Its `geom` provides GJK/EPA/ray/overlap used by the
+        // narrowphase. Was a `deps/zig-linear-algebra` git submodule (older, `zla`-named,
+        // build.zig incompatible with current zig).
+        .caliper = .{
+            .url = "git+https://github.com/flying-swallow/caliper.git#1e71e54feabfeaf6bf3b0ee4cd3ca1389575a38b",
+            .hash = "caliper-0.3.0-8IlxzRUTBQBMCz2U1zCq4w8ZJwtZ06G0ZaMdl0bgDJnF",
+        },
     },
     .paths = .{
         "build.zig",

@@ -22,12 +22,28 @@ pub const BodyID = packed struct {
         return self.body_index == invalid_index;
     }
 
+    /// Packed structs have no built-in `==`; compare via the 32-bit backing value.
+    pub fn eql(a: BodyID, b: BodyID) bool {
+        return @as(u32, @bitCast(a)) == @as(u32, @bitCast(b));
+    }
+
     comptime {
         std.debug.assert(@sizeOf(BodyID) == 4); // Ensure it fits in 4 bytes
     }
 };
 
-pub const BodyCreationSettings = struct {};
+/// How the simulation integrates a body. For the character-vs-world milestone only
+/// `static` (immovable world geometry) is exercised; `kinematic`/`dynamic` are reserved
+/// for later stages (the player is a kinematic CharacterVirtual, not a rigid Body).
+pub const MotionType = enum { static, kinematic, dynamic };
+
+pub const BodyCreationSettings = struct {
+    shape: zjolt.Shape = .empty,
+    position: zla.vec.Vec3f32 = .{ 0, 0, 0 },
+    rotation: zla.quat.Quat4f32 = zla.quat.identity(f32),
+    motion_type: MotionType = .static,
+    layer: u16 = 0,
+};
 
 pub const Type = enum { rigid, soft };
 pub const MotionQuality = enum(u1) {
@@ -129,9 +145,10 @@ bounds: zla.geom.AABB(f32) = .empty,
 
 is_sesion: bool = false,
 layer: u16 = 0,
+motion_type: MotionType = .static,
 
-pub fn is_invalid(self: *Body) bool {
-    return self.id ==  BodyID.invalid;
+pub fn is_invalid(self: *const Body) bool {
+    return self.id.is_invalid();
 }
 
 //pub fn init(allocator: std.mem.Allocator) Body {
